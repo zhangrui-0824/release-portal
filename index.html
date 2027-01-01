@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>资料访问</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --text:#1f2937; --muted:#6b7280; --line:#e5e7eb; --primary:#2563eb; --primary-dark:#1d4ed8; --err:#b91c1c; --err-bg:#fef2f2; --ok:#047857; --ok-bg:#ecfdf5; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 56px 20px 80px; }
+  h1 { font-size: 24px; font-weight: 600; margin: 0 0 8px; letter-spacing: .01em; }
+  .lead { color: var(--muted); font-size: 14px; margin: 0 0 28px; line-height: 1.7; }
+  .proj { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 22px 20px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+  .proj-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:6px; }
+  .proj-title { font-size: 17px; font-weight: 600; }
+  .proj-meta { color: var(--muted); font-size: 12px; }
+  .proj-desc { color: var(--muted); font-size: 13px; line-height: 1.6; margin: 0 0 16px; }
+  .form-row { display:flex; gap:10px; }
+  input[type=password], input[type=text] { flex:1 1 auto; min-width:0; height:44px; border:1px solid var(--line); border-radius:8px; padding:0 14px; font-size:15px; color:var(--text); background:#fff; outline:none; }
+  input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+  button { height:44px; padding:0 22px; border:0; border-radius:8px; background:var(--primary); color:#fff; font-size:15px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  button:hover { background: var(--primary-dark); }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  .msg { display:none; margin-top:12px; padding:10px 12px; border-radius:8px; font-size:13px; line-height:1.6; }
+  .msg.show { display:block; }
+  .msg.err { background:var(--err-bg); color:var(--err); }
+  .msg.ok { background:var(--ok-bg); color:var(--ok); }
+  .result { display:none; margin-top:14px; padding:14px; border:1px solid #bbf7d0; background:#f0fdf4; border-radius:10px; }
+  .result.show { display:block; }
+  .result .name { font-size:14px; font-weight:600; color:#065f46; margin-bottom:4px; word-break:break-all; }
+  .result .meta { font-size:12px; color:#047857; margin-bottom:10px; }
+  .result a.dl { display:inline-flex; align-items:center; height:40px; padding:0 18px; border-radius:8px; background:#059669; color:#fff; font-size:14px; font-weight:600; text-decoration:none; }
+  .result a.dl:hover { background:#047857; }
+  footer { margin-top:28px; color:var(--muted); font-size:12px; line-height:1.7; }
+  @media (max-width: 520px) { main { padding: 32px 14px 56px; } .form-row { flex-direction:column; } button { width:100%; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>资料访问</h1>
+  <p class="lead">请输入访问码查看并下载对应项目的最新资料包。文件在浏览器本地解密，访问码不会上传或保存。</p>
+  <div id="projects"></div>
+  <footer>资料包仅提供给受邀人员，请勿转发访问码或解密后的文件。</footer>
+</main>
+<script>
+(function () {
+  'use strict';
+  var MAGIC = 'BAIENC01';
+  var ITER = 250000;
+  function fmtSize(n) { if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB'; if (n >= 1024) return Math.round(n / 1024) + ' KB'; return n + ' B'; }
+  function enc(s) { return new TextEncoder().encode(s); }
+  function b64ToBytes(b64) { var bin = atob(b64); var out = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+  async function decryptBundle(encBytes, code) {
+    if (encBytes.length < 52) throw new Error('bad');
+    var head = new TextDecoder().decode(encBytes.slice(0, 8));
+    if (head !== MAGIC) throw new Error('bad');
+    var salt = encBytes.slice(8, 24), iv = encBytes.slice(24, 36), tag = encBytes.slice(36, 52), ct = encBytes.slice(52);
+    var payload = new Uint8Array(ct.length + tag.length); payload.set(ct, 0); payload.set(tag, ct.length);
+    var km = await crypto.subtle.importKey('raw', enc(code), 'PBKDF2', false, ['deriveKey']);
+    var key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: ITER, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    try {
+      return await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv, tagLength: 128 }, key, payload);
+    } catch (e) { throw new Error('wrong'); }
+  }
+  function cardHtml(p, idx) {
+    var u = p.updated ? p.updated.replace('T', ' ').slice(0, 16) : '';
+    return '<section class="proj" data-proj="' + idx + '">' +
+      '<div class="proj-head"><div class="proj-title">' + escapeHtml(p.label || p.id) + '</div>' +
+      '<div class="proj-meta">更新：' + escapeHtml(u) + (p.size ? ' · ' + fmtSize(p.size) : '') + '</div></div>' +
+      '<p class="proj-desc">' + escapeHtml(p.desc || '请输入访问码获取最新资料包。') + '</p>' +
+      '<div class="form-row"><input type="password" data-code="' + idx + '" placeholder="请输入访问码" autocomplete="off" aria-label="访问码">' +
+      '<button type="button" data-go="' + idx + '">获取资料</button></div>' +
+      '<div class="msg" data-msg="' + idx + '"></div>' +
+      '<div class="result" data-result="' + idx + '"><div class="name"></div><div class="meta"></div><a class="dl" href="#" download>下载资料包</a></div>' +
+      '</section>';
+  }
+  function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  var projects = [];
+  var busy = {};
+  function setMsg(card, text, cls) { var m = card.querySelector('.msg'); m.className = 'msg' + (text ? ' show ' + (cls || '') : ''); m.textContent = text || ''; }
+  async function handle(idx) {
+    var p = projects[idx]; var card = document.querySelector('.proj[data-proj="' + idx + '"]');
+    if (!p || !card || busy[idx]) return;
+    var input = card.querySelector('[data-code]'); var btn = card.querySelector('[data-go]');
+    var code = (input.value || '').trim();
+    if (!code) { setMsg(card, '请输入访问码', 'err'); input.focus(); return; }
+    busy[idx] = true; btn.disabled = true; btn.textContent = '解密中…'; setMsg(card, '', ''); card.querySelector('.result').className = 'result';
+    try {
+      var res = await fetch(p.file + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) throw new Error('404');
+      var encBytes = new Uint8Array(await res.arrayBuffer());
+      var plain = await decryptBundle(encBytes, code);
+      var blob = new Blob([plain], { type: 'application/zip' });
+      var url = URL.createObjectURL(blob);
+      var dl = card.querySelector('.dl'); dl.href = url; dl.download = p.filename || 'latest.zip';
+      card.querySelector('.result .name').textContent = p.filename || 'latest.zip';
+      card.querySelector('.result .meta').textContent = '解密成功 · ' + fmtSize(plain.byteLength) + ' · 点击下载后解压查看（prototype/index.html 为原型入口）';
+      card.querySelector('.result').className = 'result show';
+      setMsg(card, '访问码正确，资料已解密。', 'ok');
+    } catch (e) {
+      var wrong = e && e.message === 'wrong';
+      setMsg(card, wrong ? '访问码不正确，请检查后重试' : '资料加载失败，请稍后重试', 'err');
+    } finally {
+      busy[idx] = false; btn.disabled = false; btn.textContent = '获取资料';
+    }
+  }
+  async function init() {
+    var root = document.getElementById('projects');
+    try {
+      var r = await fetch('projects.json?t=' + Date.now(), { cache: 'no-store' });
+      var data = await r.json();
+      projects = (data && data.projects) || [];
+      if (!projects.length) { root.innerHTML = '<div class="proj">暂无可访问的资料</div>'; return; }
+      root.innerHTML = projects.map(cardHtml).join('');
+      root.querySelectorAll('[data-go]').forEach(function (btn) {
+        btn.addEventListener('click', function () { handle(Number(btn.getAttribute('data-go'))); });
+      });
+      root.querySelectorAll('[data-code]').forEach(function (inp) {
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); handle(Number(inp.getAttribute('data-code'))); } });
+      });
+    } catch (e) {
+      root.innerHTML = '<div class="proj">页面加载失败，请刷新重试</div>';
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>

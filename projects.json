@@ -1,0 +1,13 @@
+{
+  "projects": [
+    {
+      "id": "p1",
+      "label": "项目资料 P1",
+      "desc": "请输入访问码获取最新资料包（压缩包内含原型与需求文档）。",
+      "file": "bundles/p1.enc",
+      "filename": "p1-latest.zip",
+      "size": 39442431,
+      "updated": "2027-01-01T12:12:04+08:00"
+    }
+  ]
+}
