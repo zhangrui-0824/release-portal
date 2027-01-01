@@ -16,6 +16,18 @@
   .proj-title { font-size: 17px; font-weight: 600; }
   .proj-meta { color: var(--muted); font-size: 12px; }
   .proj-desc { color: var(--muted); font-size: 13px; line-height: 1.6; margin: 0 0 16px; }
+  .release { border: 1px solid var(--line); border-radius: 10px; background: #fafbfc; padding: 12px 14px; margin: 0 0 14px; }
+  .release-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+  .release-title { font-size: 13.5px; font-weight: 600; color: var(--text); }
+  .release-ver { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-size: 12px; font-weight: 600; vertical-align: 1px; }
+  .release-date { color: var(--muted); font-size: 12px; }
+  .release-scope { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 4px 0 8px; }
+  .release-list { list-style: none; margin: 0; padding: 0; }
+  .release-list li { display: flex; gap: 8px; padding: 7px 0; border-top: 1px dashed var(--line); font-size: 12.5px; line-height: 1.65; color: #374151; }
+  .release-list li:first-child { border-top: 0; }
+  .rel-date { flex: 0 0 auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; padding-top: 1px; }
+  .rel-area { flex: 0 0 auto; color: #1d4ed8; background: #eff6ff; border-radius: 4px; padding: 0 6px; height: 20px; line-height: 20px; font-size: 11.5px; font-weight: 600; }
+  .rel-text { flex: 1 1 auto; min-width: 0; }
   .form-row { display:flex; gap:10px; }
   input[type=password], input[type=text] { flex:1 1 auto; min-width:0; height:44px; border:1px solid var(--line); border-radius:8px; padding:0 14px; font-size:15px; color:var(--text); background:#fff; outline:none; }
   input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
@@ -63,12 +75,32 @@
       return await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv, tagLength: 128 }, key, payload);
     } catch (e) { throw new Error('wrong'); }
   }
+  function releaseHtml(p) {
+    var rels = Array.isArray(p.releases) ? p.releases : [];
+    if (!rels.length) return '';
+    var html = '';
+    rels.forEach(function (rel) {
+      var items = Array.isArray(rel.items) ? rel.items : [];
+      html += '<div class="release" data-release="' + escapeHtml(rel.version || '') + '">' +
+        '<div class="release-head"><div class="release-title">版本更新记录<span class="release-ver">' + escapeHtml(rel.version || p.version || '') + '</span></div>' +
+        '<div class="release-date">' + escapeHtml(rel.date || '') + '</div></div>' +
+        (rel.scope ? '<div class="release-scope">版本范围：' + escapeHtml(rel.scope) + '</div>' : '') +
+        '<ul class="release-list">' + items.map(function (it) {
+          var dt = String(it.date || '').replace(/^\d{4}-/, '');
+          return '<li><span class="rel-date">' + escapeHtml(dt) + '</span>' +
+            (it.area ? '<span class="rel-area">' + escapeHtml(it.area) + '</span>' : '') +
+            '<span class="rel-text">' + escapeHtml(it.text || '') + '</span></li>';
+        }).join('') + '</ul></div>';
+    });
+    return html;
+  }
   function cardHtml(p, idx) {
     var u = p.updated ? p.updated.replace('T', ' ').slice(0, 16) : '';
     return '<section class="proj" data-proj="' + idx + '">' +
       '<div class="proj-head"><div class="proj-title">' + escapeHtml(p.label || p.id) + '</div>' +
-      '<div class="proj-meta">更新：' + escapeHtml(u) + (p.size ? ' · ' + fmtSize(p.size) : '') + '</div></div>' +
+      '<div class="proj-meta">' + (p.version ? '版本 ' + escapeHtml(p.version) + ' · ' : '') + '更新：' + escapeHtml(u) + (p.size ? ' · ' + fmtSize(p.size) : '') + '</div></div>' +
       '<p class="proj-desc">' + escapeHtml(p.desc || '请输入访问码获取最新资料包。') + '</p>' +
+      releaseHtml(p) +
       '<div class="form-row"><input type="password" data-code="' + idx + '" placeholder="请输入访问码" autocomplete="off" aria-label="访问码">' +
       '<button type="button" data-go="' + idx + '">获取资料</button></div>' +
       '<div class="msg" data-msg="' + idx + '"></div>' +
