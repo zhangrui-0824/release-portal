@@ -5,17 +5,17 @@
       "id": "p1",
       "label": "项目资料 P1",
       "desc": "请输入访问码获取最新资料包（压缩包内含原型与需求文档）。",
-      "file": "bundles/p1-78abbbca6e.part000",
+      "file": "bundles/p1-c1fb6fb2f1.part000",
       "parts": [
-        "bundles/p1-78abbbca6e.part000",
-        "bundles/p1-78abbbca6e.part001",
-        "bundles/p1-78abbbca6e.part002",
-        "bundles/p1-78abbbca6e.part003",
-        "bundles/p1-78abbbca6e.part004"
+        "bundles/p1-c1fb6fb2f1.part000",
+        "bundles/p1-c1fb6fb2f1.part001",
+        "bundles/p1-c1fb6fb2f1.part002",
+        "bundles/p1-c1fb6fb2f1.part003",
+        "bundles/p1-c1fb6fb2f1.part004"
       ],
       "filename": "p1-latest.zip",
-      "size": 39442431,
-      "updated": "2027-01-01T12:20:54+08:00"
+      "size": 39444713,
+      "updated": "2027-01-01T14:58:14+08:00"
     }
   ]
 }
