@@ -78,6 +78,29 @@
   function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   var projects = [];
   var busy = {};
+  async function fetchBytes(url) {
+    var r = await fetch(url, { cache: 'no-store' });
+    if (!r.ok) throw new Error('404');
+    return new Uint8Array(await r.arrayBuffer());
+  }
+  async function loadBundle(p) {
+    var parts = (p.parts && p.parts.length) ? p.parts : [p.file];
+    var bases = [];
+    if (window.__CDN_BASE__) bases.push(window.__CDN_BASE__);
+    bases.push('');
+    var lastErr = null;
+    for (var b = 0; b < bases.length; b++) {
+      try {
+        var urls = parts.map(function (part) { return bases[b] + part + '?t=' + Date.now(); });
+        var arrs = await Promise.all(urls.map(fetchBytes));
+        var total = arrs.reduce(function (sum, a) { return sum + a.length; }, 0);
+        var out = new Uint8Array(total), off = 0;
+        arrs.forEach(function (a) { out.set(a, off); off += a.length; });
+        return out;
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('404');
+  }
   function setMsg(card, text, cls) { var m = card.querySelector('.msg'); m.className = 'msg' + (text ? ' show ' + (cls || '') : ''); m.textContent = text || ''; }
   async function handle(idx) {
     var p = projects[idx]; var card = document.querySelector('.proj[data-proj="' + idx + '"]');
@@ -87,9 +110,7 @@
     if (!code) { setMsg(card, '请输入访问码', 'err'); input.focus(); return; }
     busy[idx] = true; btn.disabled = true; btn.textContent = '解密中…'; setMsg(card, '', ''); card.querySelector('.result').className = 'result';
     try {
-      var res = await fetch(p.file + '?t=' + Date.now(), { cache: 'no-store' });
-      if (!res.ok) throw new Error('404');
-      var encBytes = new Uint8Array(await res.arrayBuffer());
+      var encBytes = await loadBundle(p);
       var plain = await decryptBundle(encBytes, code);
       var blob = new Blob([plain], { type: 'application/zip' });
       var url = URL.createObjectURL(blob);
@@ -110,6 +131,7 @@
     try {
       var r = await fetch('projects.json?t=' + Date.now(), { cache: 'no-store' });
       var data = await r.json();
+      window.__CDN_BASE__ = (data && data.cdnBase) || '';
       projects = (data && data.projects) || [];
       if (!projects.length) { root.innerHTML = '<div class="proj">暂无可访问的资料</div>'; return; }
       root.innerHTML = projects.map(cardHtml).join('');
